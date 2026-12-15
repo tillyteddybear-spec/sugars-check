@@ -18,6 +18,7 @@ export default function QuizFlow({
   const [answers, setAnswers] = useState<number[]>(() => questions.map(() => -1));
   const [assessment, setAssessment] = useState<Assessment | null>(null);
   const [pending, setPending] = useState(false);
+  const [locked, setLocked] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const total = questions.length;
@@ -40,20 +41,20 @@ export default function QuizFlow({
   }
 
   function choose(optionIndex: number) {
-    setAnswers((current) => {
-      const next = [...current];
-      next[index] = optionIndex;
-      return next;
-    });
-  }
-
-  function next() {
-    if (selected < 0) return;
-    if (isLast) {
-      void submit(answers);
-      return;
-    }
-    setIndex((value) => value + 1);
+    if (locked || pending) return;
+    const nextAnswers = [...answers];
+    nextAnswers[index] = optionIndex;
+    setAnswers(nextAnswers);
+    setLocked(true);
+    // A short beat lets the selection register before moving on.
+    window.setTimeout(() => {
+      if (isLast) {
+        void submit(nextAnswers).finally(() => setLocked(false));
+        return;
+      }
+      setIndex((value) => value + 1);
+      setLocked(false);
+    }, 220);
   }
 
   function enterApp() {
@@ -130,6 +131,7 @@ export default function QuizFlow({
                 role="radio"
                 aria-checked={selected === optionIndex}
                 className={selected === optionIndex ? 'option is-selected' : 'option'}
+                disabled={pending}
                 onClick={() => choose(optionIndex)}
               >
                 <span>{option.label}</span>
@@ -149,9 +151,9 @@ export default function QuizFlow({
             >
               Back
             </button>
-            <button type="button" className="btn btn--primary" onClick={next} disabled={selected < 0 || pending}>
-              {pending ? 'Scoring…' : isLast ? 'See my result' : 'Continue'}
-            </button>
+            <span className="muted" style={{ fontSize: '0.84rem', textAlign: 'right' }}>
+              {pending ? 'Scoring your check-in…' : isLast ? 'Pick an answer to see your result' : 'Pick an answer to continue'}
+            </span>
           </div>
         </section>
       )}
